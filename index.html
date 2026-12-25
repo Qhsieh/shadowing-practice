@@ -36,7 +36,7 @@ label.k{display:flex;justify-content:space-between;align-items:center;gap:12px;m
 </main><script>
 {
 // Every video is played by YouTube's own player. Nothing is downloaded or copied.
-const VIDEOS=[["lB_K7egPvVI","測試他有多澳洲"],["RJ4jm3xfpmg","聊口音"],["cbf85tqEe88","猜澳洲東西挑戰"],["Vt1x0gIGHK0","跟 Ozzy Man 聊澳洲俚語"],["0HZPyhnErFo","吃辣翅專訪（Hot Ones）"],["xArS2HHlBwM","開玩笑說口音是假的（Fallon）"],["BmgZ8VMLRnk","回答網路上最多人搜尋的問題"],["ft4-dwaD3Lg","回答網友的問題"],["nB-5SEW3iC4","測謊機挑戰"],["gOVERIRBqrc","聊最難的挑戰"],["AJVV0KVUaT8","長篇訪談（Happy Sad Confused）"],["k7jKQEP_-SA","聊自己的健康"]];
+const VIDEOS=[["lB_K7egPvVI","測試他有多澳洲"],["RJ4jm3xfpmg","聊口音"],["cbf85tqEe88","猜澳洲東西挑戰"],["Vt1x0gIGHK0","跟 Ozzy Man 聊澳洲俚語"],["0HZPyhnErFo","吃辣翅專訪（Hot Ones）"],["xArS2HHlBwM","開玩笑說口音是假的（Fallon）"],["BmgZ8VMLRnk","回答網路上最多人搜尋的問題"],["ft4-dwaD3Lg","回答網友的問題"],["nB-5SEW3iC4","測謊機挑戰"],["AJVV0KVUaT8","長篇訪談（Happy Sad Confused）"]];
 const $=i=>document.getElementById(i),KEY='shadow-1',mk=(t,p={},...k)=>{const e=Object.assign(document.createElement(t),p);e.append(...k);return e},fmt=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0'),sleep=ms=>new Promise(r=>setTimeout(r,ms));
 let S={v:{},my:[],set:{}};try{S=Object.assign(S,JSON.parse(localStorage.getItem(KEY)))}catch{}
 const day=(d=0)=>{const x=new Date(Date.now()-d*864e5);return `${x.getFullYear()}-${x.getMonth()+1}-${x.getDate()}`};
@@ -49,8 +49,10 @@ const api=()=>ready||=new Promise((ok,no)=>{window.onYouTubeIframeAPIReady=ok;do
 const ERR={2:'影片連結不對。',5:'這部影片在這裡放不出來。',100:'影片不見了，或設成不公開。',101:'影片的主人不讓它在別的網頁播放，請換一部。',150:'影片的主人不讓它在別的網頁播放，請換一部。',153:'YouTube 不接受這個網頁的位置，請從網址打開，不要直接點檔案。'};
 async function open(id){vid=id;S.last=id;$('heard').replaceChildren();V=S.v[id]||={L:[],at:0,auto:true};at=Math.min(V.at||0,Math.max(0,V.L.length-1));clip=null;$('home').hidden=true;$('work').hidden=false;scrollTo(0,0);$('state').textContent='正在打開影片';lock(true);paint();
  try{await api()}catch{$('state').textContent='連不上 YouTube，請檢查網路。';return}if(vid!==id)return;
- if(P){P.destroy();P=null}$('frame').replaceChildren(mk('div',{id:'yt'}));
- const p=P=new YT.Player('yt',{videoId:id,width:'100%',height:'100%',playerVars:{playsinline:1,rel:0,origin:location.origin},events:{onReady:()=>{if(P!==p)return;lock(false);if(!V.L.length)auto();$('state').textContent='按「開始跟讀」';paint()},onError:e=>{stop();lock(true);$('state').textContent=ERR[e.data]||'影片放不出來，請換一部。'}}})}
+ build(id,0)}
+// YouTube's player sometimes gives up (error 5) after a long jump; then it is built again at the same line.
+let fails=0;function build(id,from,then){if(P){P.destroy();P=null}$('frame').replaceChildren(mk('div',{id:'yt'}));
+ const p=P=new YT.Player('yt',{videoId:id,width:'100%',height:'100%',playerVars:{playsinline:1,rel:0,origin:location.origin,...(from?{start:Math.floor(from)}:{})},events:{onReady:()=>{if(P!==p)return;lock(false);if(!V.L.length)auto();if(!then)$('state').textContent='按「開始跟讀」';paint();then?.()},onError:e=>{if(P!==p)return;const was=run;if(tap)endTap();stop();lock(true);if(e.data===5&&fails<3){fails++;setTimeout(()=>{fails=Math.max(0,fails-1)},60000);$('state').textContent='影片卡住了，正在重新打開這一句';build(id,cur()?.s||0,was?play:null);return}$('state').textContent=ERR[e.data]||'影片放不出來，請換一部。'}}})}
 const lock=x=>['go','prev','next','again'].forEach(k=>$(k).disabled=x);
 // Without captions the video is simply cut every five seconds, so practice can begin at once.
 function auto(){const d=P.getDuration();if(!d)return;const O=V.L,q=+(S.set.len||5);V.L=[];for(let t=0;t<d-1;t+=q){const o=O.find(o=>o.s<=t+q/2&&o.e>t+q/2);V.L.push({s:t,e:Math.min(d,t+q),x:'',...(o?.n?{n:o.n}:{}),...(o?.bad?{bad:true}:{})})}V.auto=true;save()}
