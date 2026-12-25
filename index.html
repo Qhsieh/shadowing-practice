@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="referrer" content="strict-origin-when-cross-origin"><meta name="robots" content="noindex"><title>原片影子跟讀</title>
+<meta name="referrer" content="strict-origin-when-cross-origin"><meta name="robots" content="noindex"><link rel="icon" href="data:,"><title>原片影子跟讀</title>
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#10151c);--ink:light-dark(#10202b,#eef3f6);--soft:light-dark(#4c6070,#a5b4c0);--line:light-dark(#d5dee4,#2b3742);--sea:light-dark(#00697a,#5ed0dd);--on:light-dark(#fff,#06262b);--now:light-dark(#ffe58a,#5a4a10);--rec:#d0342c}
 *{box-sizing:border-box;min-width:0}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,"Noto Sans TC",sans-serif;overflow-x:clip}[hidden]{display:none!important}
@@ -11,7 +11,7 @@ main{max-width:1240px;margin:auto;padding:12px 16px 40px}h1{font-size:30px;line-
 #top{position:sticky;top:0;z-index:2;background:var(--bg)}#frame{aspect-ratio:16/9;background:#000;max-height:38vh;width:100%}#frame iframe{width:100%;height:100%;display:block;border:0}
 #say{font-size:24px;line-height:1.3;margin:12px 0 4px;min-height:1.3em}#state{font-weight:650;min-height:1.5em}#bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden}#bar i{display:block;height:100%;width:0;background:var(--sea)}#bar.you i{background:var(--rec)}
 #big{display:grid;grid-template-columns:1fr 1.5fr 1fr;gap:8px;margin:10px 0}#big button{min-height:54px}
-#lines{list-style:none;margin:0;padding:0}#lines li{border-top:1px solid var(--line);display:flex}#lines .t{flex:1;border:0;border-radius:0;text-align:left;display:flex;gap:10px;padding:10px 4px}#lines time{color:var(--soft);font-size:14px;flex:none;width:46px}#lines .on{background:var(--now)}#lines .star{border:0;flex:none}
+#lines{list-style:none;margin:0;padding:0;position:relative;max-height:60vh;overflow-y:auto}#lines li{border-top:1px solid var(--line);display:flex}#lines .t{flex:1;border:0;border-radius:0;text-align:left;display:flex;gap:10px;padding:10px 4px}#lines time{color:var(--soft);font-size:14px;flex:none;width:46px}#lines .on{background:var(--now)}#lines .star{border:0;flex:none}
 label.k{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:44px}label.k select{width:auto}details{border-top:1px solid var(--line);padding:4px 0}summary{min-height:44px;display:flex;align-items:center;font-weight:650;cursor:pointer}
 @media(min-width:900px){#work{display:grid;grid-template-columns:3fr 2fr;gap:28px}#frame{max-height:none}#top{align-self:start}}
 </style></head><body><main>
@@ -59,7 +59,7 @@ function paint(list=true){const l=cur();$('say').textContent=!l?'':S.set.hide?'�
 const stop=()=>{run=0;try{P?.pauseVideo?.()}catch{}snd?.pause();mic?.stop();wake?.release?.().catch(()=>{});wake=null;$('bar').className='';$('bar').firstChild.style.width='0'};
 const alive=r=>run===r;
 async function hear(l,r,loops=1){const rate=+$('rate').value;for(let k=0;k<loops&&alive(r);k++){P.setPlaybackRate(rate);P.seekTo(l.s,true);P.playVideo();$('state').textContent='聽';$('bar').className='';
- const t0=performance.now();let moved=false;for(;;){await sleep(40);if(!alive(r))return false;const t=P.getCurrentTime(),st=P.getPlayerState();if(st===1&&t>=l.s-.6&&t<l.e+1)moved=true;if(moved){$('bar').firstChild.style.width=Math.max(0,Math.min(100,(t-l.s)/(l.e-l.s)*100))+'%';if(t>=l.e-.06||st===0)break;}if(!moved&&performance.now()-t0>15000){$('state').textContent='影片沒有開始播。先在影片上按一次播放，再按「開始跟讀」。';stop();paint(false);return false}}
+ const t0=performance.now();let moved=false,again=0;for(;;){await sleep(40);if(!alive(r))return false;const t=P.getCurrentTime(),st=P.getPlayerState();if(st===1&&t>=l.s-.6&&t<l.e+1)moved=true;if(moved){$('bar').firstChild.style.width=Math.max(0,Math.min(100,(t-l.s)/(l.e-l.s)*100))+'%';if(t>=l.e-.06||st===0)break;}if(!moved){const w=performance.now()-t0;if(st===1&&(t<l.s-.6||t>=l.e+1)&&performance.now()-again>1500){again=performance.now();P.seekTo(l.s,true)}if(w>1500)$('state').textContent=w>8000&&st!==1&&st!==3?'廣告播完會自動開始，可以按略過。影片沒動的話，在影片上按一下播放。':'廣告播完會自動開始，可以按略過。'}else $('state').textContent='聽'}
  P.pauseVideo();if(k<loops-1)await sleep(250)}return alive(r)}
 // Microphone is open only while it is your turn; on phones an open microphone makes the video quieter.
 let mic=null;async function openMic(){const st=await navigator.mediaDevices.getUserMedia({audio:true}),m=new MediaRecorder(st),b=[];m.ondataavailable=e=>b.push(e.data);const end=new Promise(r=>m.onstop=()=>{st.getTracks().forEach(t=>t.stop());r(new Blob(b,{type:m.mimeType}))});m.start();const me=mic={stop(){if(m.state!=='inactive')m.stop();if(mic===me)mic=null;return end}};return me}
@@ -67,7 +67,7 @@ const keep=async m=>{const b=await m.stop();if(clip)URL.revokeObjectURL(clip);cl
 async function tryMic(){if(!$('rec').checked)return null;try{return await openMic()}catch{$('rec').checked=false;S.set.rec=false;save();return null}}
 async function turn(l,r){const m=await tryMic();if(!alive(r)){m?.stop();return false}$('state').textContent=m?'換你，正在錄音':'換你';$('bar').className='you';const ms=((l.e-l.s)/+$('rate').value*+$('gap').value+.6)*1000,t0=performance.now();for(;;){const k=(performance.now()-t0)/ms;$('bar').firstChild.style.width=Math.min(100,k*100)+'%';if(k>=1)break;await sleep(40);if(!alive(r)){m?.stop();return false}}if(m)await keep(m);return alive(r)}
 async function play(){stop();const r=run=Math.random();$('go').textContent='暫停';try{wake=await navigator.wakeLock?.request('screen')}catch{}
- while(alive(r)){const l=cur();if(!l)break;paint(false);[...$('lines').children].find(x=>+x.dataset.i===at)?.scrollIntoView({block:'nearest'});
+ while(alive(r)){const l=cur();if(!l)break;paint(false);{const b=$('lines'),x=[...b.children].find(x=>+x.dataset.i===at);if(x)b.scrollTop=x.offsetTop-b.clientHeight/3}
   const mode=$('mode').value,n=+$('times').value;
   if(mode==='with'){if(n>1&&!await hear(l,r,n-1))return;const m=await tryMic();if(!alive(r)){m?.stop();return}const ok=await hear(l,r,1);if(m)await keep(m);if(!ok)return}
   else{if(!await hear(l,r,n))return;if(!await turn(l,r))return}
